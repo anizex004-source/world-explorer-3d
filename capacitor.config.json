@@ -1,0 +1,6 @@
+{
+  "appId": "com.worldexplorer.game",
+  "appName": "WORLD EXPLORER 3D",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

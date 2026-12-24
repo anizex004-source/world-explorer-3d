@@ -1,0 +1,16 @@
+{
+  "name": "world-explorer-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WORLD EXPLORER 3D Android wrapper",
+  "scripts": {
+    "build": "echo Static game files are in www/"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1"
+  }
+}
