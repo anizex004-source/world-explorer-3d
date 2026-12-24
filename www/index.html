@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WORLD EXPLORER 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111d;font-family:Inter,system-ui,Arial;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:linear-gradient(145deg,rgba(8,18,31,.86),rgba(8,18,31,.55));border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);border-radius:15px;box-shadow:0 12px 40px #0005}
+#brand{position:absolute;left:18px;top:16px;padding:12px 16px;pointer-events:none}
+#brand b{letter-spacing:2px;font-size:13px}#brand small{display:block;color:#9eb7c8;font-size:10px;letter-spacing:2px;margin-top:4px}
+#stats{position:absolute;right:18px;top:16px;padding:12px 15px;min-width:145px;font-size:12px;color:#c5d8e6}
+#stats strong{color:#fff;font-size:17px;display:block;margin-top:4px}
+#mission{position:absolute;left:18px;top:91px;padding:13px 15px;max-width:255px;font-size:12px;color:#d3e1eb}
+#mission b{display:block;color:#fff;margin-bottom:5px;font-size:11px;letter-spacing:1px}
+#actions{position:absolute;right:18px;bottom:20px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:260px}
+button{color:#fff;background:rgba(18,40,58,.88);border:1px solid #ffffff35;border-radius:12px;padding:11px 13px;font-weight:650;font-size:11px;letter-spacing:.4px;cursor:pointer;backdrop-filter:blur(10px)}
+button:active{transform:scale(.96);background:#197d82}
+#hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:11px;color:#d7e8f3;background:#07111d99;padding:9px 14px;border-radius:20px;white-space:nowrap;pointer-events:none}
+#crosshair{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #ffffffaa;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#joystick{position:absolute;left:24px;bottom:28px;width:112px;height:112px;border-radius:50%;background:#07111d66;border:1px solid #ffffff38;display:none;touch-action:none}
+#stick{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#c7e6efaa;border:1px solid #fff;box-shadow:0 4px 15px #0007}
+#toast{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);padding:13px 18px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+#map{position:absolute;right:18px;top:105px;width:124px;height:124px;border-radius:50%;border:1px solid #ffffff55;background:#06131dcc;overflow:hidden}
+#map canvas{width:100%;height:100%}
+@media(pointer:coarse){#joystick{display:block}#hint{bottom:151px}#actions{bottom:18px;right:14px;max-width:190px}#actions button{padding:10px;font-size:10px}#map{top:105px;width:100px;height:100px}#mission{max-width:205px}}
+@media(max-width:500px){#stats{min-width:105px;padding:9px;font-size:10px}#stats strong{font-size:14px}#brand{padding:10px}#brand b{font-size:11px}#mission{top:76px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="brand" class="panel"><b>WORLD EXPLORER <span style="color:#5ce0d2">3D</span></b><small>OPEN WORLD • DISCOVER MORE</small></div>
+<div id="stats" class="panel">EXPLORER LEVEL<strong>01 · NOVICE</strong><div style="margin-top:7px">DISCOVERIES <span id="count">0</span> / 5</div></div>
+<div id="mission" class="panel"><b>YOUR JOURNEY</b><span id="missionText">Explore the valley and find the glowing discovery markers.</span></div>
+<div id="map"><canvas id="mapCanvas" width="180" height="180"></canvas></div>
+<div id="crosshair"></div><div id="toast" class="panel"></div>
+<div id="joystick"><div id="stick"></div></div>
+<div id="actions"><button id="cameraBtn">CAMERA: THIRD</button><button id="dayBtn">TIME: DAY</button><button id="interactBtn">DISCOVER</button></div>
+<div id="hint">WASD / ARROWS to move · SHIFT to run · C camera · E discover</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8ec7df);scene.fog=new THREE.Fog(0x8ec7df,65,260);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,600);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f2ff,0x506044,1.5));
+const sun=new THREE.DirectionalLight(0xfff0d2,2.5);sun.position.set(-55,90,40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const groundMat=mat(0x527a49),rockMat=mat(0x71818a),trunkMat=mat(0x60432e),leafMats=[mat(0x234d35),mat(0x2d6540),mat(0x3d7445)];
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500,100,100),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// rolling procedural hills
+const hills=[];
+for(let i=0;i<28;i++){let x=(Math.random()-.5)*330,z=(Math.random()-.5)*330;if(Math.abs(x)<35&&Math.abs(z)<35)continue;let r=12+Math.random()*25;let m=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),i%3===0?rockMat:groundMat);m.position.set(x,r*.32,z);m.scale.set(r*.95,r*.48,r*1.1);m.receiveShadow=true;m.castShadow=true;scene.add(m);hills.push(m)}
+// distant mountain range
+for(let i=0;i<18;i++){let x=(i-9)*28,z=-150-Math.random()*55,h=45+Math.random()*75;let g=new THREE.ConeGeometry(22+Math.random()*17,h,5);let m=new THREE.Mesh(g,mat(i%2?0x718895:0x8299a2));m.position.set(x,h/2-4,z);m.rotation.y=Math.random();scene.add(m)}
+// river
+const riverMat=new THREE.MeshPhysicalMaterial({color:0x2e9fc0,metalness:.15,roughness:.18,transparent:true,opacity:.88,clearcoat:1});
+const river=new THREE.Mesh(new THREE.PlaneGeometry(20,430),riverMat);river.rotation.x=-Math.PI/2;river.rotation.z=.19;river.position.set(37,.13,-30);scene.add(river);
+// trees scattered
+for(let i=0;i<260;i++){let x=(Math.random()-.5)*300,z=(Math.random()-.5)*300;if(Math.abs(x)<17&&Math.abs(z)<17)continue;let group=new THREE.Group();let h=2+Math.random()*2.7;let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.34,h,7),trunkMat);trunk.position.y=h/2;trunk.castShadow=true;group.add(trunk);for(let j=0;j<3;j++){let crown=new THREE.Mesh(new THREE.ConeGeometry(1.35-j*.22,2.3,7),leafMats[Math.floor(Math.random()*3)]);crown.position.y=h*.72+j*.78;crown.castShadow=true;group.add(crown)}group.position.set(x,0,z);let s=.7+Math.random()*.8;group.scale.setScalar(s);scene.add(group)}
+// path stones
+const pathMat=mat(0x9b927b);for(let i=0;i<34;i++){let p=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,.18,7),pathMat);p.position.set(-5+Math.sin(i*.23)*3,.12,12-i*3.2);p.rotation.y=Math.random();scene.add(p)}
+// landmark cabin
+const cabin=new THREE.Group();let body=new THREE.Mesh(new THREE.BoxGeometry(8,4.5,6),mat(0x9b6842));body.position.y=2.25;body.castShadow=true;cabin.add(body);let roof=new THREE.Mesh(new THREE.ConeGeometry(6.2,3.4,4),mat(0x493b35));roof.position.y=6;roof.rotation.y=Math.PI/4;roof.castShadow=true;cabin.add(roof);cabin.position.set(-19,0,-28);scene.add(cabin);
+// player
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,5,10),mat(0x247f91));body.position.y=1.15;body.castShadow=true;player.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),mat(0xd5a47e));head.position.y=2;player.add(head);player.position.set(0,0,8);scene.add(player);
+// discovery points
+const discoveries=[
+ {name:'Alpine Viewpoint',pos:new THREE.Vector3(-42,0,-62),desc:'A peaceful lookout over the mountain valley.'},
+ {name:'Hidden Forest',pos:new THREE.Vector3(53,0,-70),desc:'You found a quiet forest trail beside the river.'},
+ {name:'Riverside Camp',pos:new THREE.Vector3(70,0,30),desc:'A perfect place to rest beside the blue water.'},
+ {name:'Mountain Cabin',pos:new THREE.Vector3(-19,0,-28),desc:'A remote cabin tucked away in the valley.'},
+ {name:'Ancient Stone Gate',pos:new THREE.Vector3(-75,0,48),desc:'An old stone landmark on the edge of the valley.'}
+];
+const markers=[];
+discoveries.forEach((d,i)=>{let group=new THREE.Group();let orb=new THREE.Mesh(new THREE.SphereGeometry(1.05,20,16),new THREE.MeshStandardMaterial({color:0x42f5dc,emissive:0x0b9f87,emissiveIntensity:2,roughness:.2}));orb.position.y=2.5;group.add(orb);let ring=new THREE.Mesh(new THREE.TorusGeometry(1.45,.09,8,32),new THREE.MeshBasicMaterial({color:0x9bfff0}));ring.rotation.x=Math.PI/2;ring.position.y=2.5;group.add(ring);let beam=new THREE.Mesh(new THREE.CylinderGeometry(.06,.5,3,12,1,true),new THREE.MeshBasicMaterial({color:0x43f5dc,transparent:true,opacity:.18,side:THREE.DoubleSide}));beam.position.y=1.5;group.add(beam);group.position.copy(d.pos);scene.add(group);markers.push(group)});
+let found=new Set(),third=true,isNight=false,toastTimer;
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,2400)}
+function discover(){let nearest=-1,dist=1e9;discoveries.forEach((d,i)=>{let q=player.position.distanceTo(d.pos);if(q<dist){dist=q;nearest=i}});if(nearest>=0&&dist<9&&!found.has(nearest)){found.add(nearest);document.querySelector('#count').textContent=found.size;toast('DISCOVERED: '+discoveries[nearest].name);document.querySelector('#missionText').textContent=discoveries[nearest].desc;if(found.size===5)toast('JOURNEY COMPLETE! ALL 5 LOCATIONS FOUND.')}else if(nearest>=0&&dist<9)toast('Already discovered: '+discoveries[nearest].name);else toast('Move closer to a glowing discovery marker.')}
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='c')toggleCamera();if(e.key.toLowerCase()==='e'||e.key===' ')discover()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function toggleCamera(){third=!third;document.querySelector('#cameraBtn').textContent='CAMERA: '+(third?'THIRD':'FIRST')}
+document.querySelector('#cameraBtn').onclick=toggleCamera;document.querySelector('#interactBtn').onclick=discover;
+document.querySelector('#dayBtn').onclick=()=>{isNight=!isNight;document.querySelector('#dayBtn').textContent='TIME: '+(isNight?'NIGHT':'DAY');scene.background.set(isNight?0x071327:0x8ec7df);scene.fog.color.set(isNight?0x071327:0x8ec7df);sun.intensity=isNight?.35:2.5;scene.children.find(o=>o.isHemisphereLight).intensity=isNight?.45:1.5;renderer.toneMappingExposure=isNight?.8:1.05;toast(isNight?'Night has fallen over the valley.':'A new day begins.')}
+let joy={x:0,y:0},joyEl=document.querySelector('#joystick'),stick=document.querySelector('#stick'),joyActive=false;
+joyEl.addEventListener('pointerdown',e=>{joyActive=true;joyEl.setPointerCapture(e.pointerId);moveJoy(e)});joyEl.addEventListener('pointermove',e=>{if(joyActive)moveJoy(e)});function moveJoy(e){let r=joyEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),s=Math.min(34,l);joy.x=l?dx/l*s/34:0;joy.y=l?dy/l*s/34:0;stick.style.transform=`translate(${joy.x*34}px,${joy.y*34}px)`}function endJoy(){joyActive=false;joy.x=joy.y=0;stick.style.transform=''}joyEl.addEventListener('pointerup',endJoy);joyEl.addEventListener('pointercancel',endJoy);
+const clock=new THREE.Clock();const forward=new THREE.Vector3(),right=new THREE.Vector3(),move=new THREE.Vector3();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y;let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;move.set(r,0,f);if(move.lengthSq()>1)move.normalize();let speed=(keys.shift?15:8)*dt;player.position.addScaledVector(move,speed);player.position.x=THREE.MathUtils.clamp(player.position.x,-145,145);player.position.z=THREE.MathUtils.clamp(player.position.z,-145,145);if(move.lengthSq()>.01){player.rotation.y=Math.atan2(move.x,move.z);body.position.y=1.15+Math.sin(performance.now()*.012)*.06}
+markers.forEach((m,i)=>{m.rotation.y+=dt*.7;m.position.y=Math.sin(performance.now()*.0018+i)*.22;if(found.has(i))m.visible=false});
+let target=new THREE.Vector3(player.position.x,third?5.2:1.7,player.position.z+(third?10:0));let look=new THREE.Vector3(player.position.x,1.4,player.position.z);if(third){camera.position.lerp(target,1-Math.pow(.001,dt));camera.lookAt(look)}else{camera.position.copy(player.position).add(new THREE.Vector3(0,1.7,0));camera.lookAt(player.position.x+Math.sin(player.rotation.y),1.7,player.position.z+Math.cos(player.rotation.y))}
+sun.position.set(player.position.x-55,90,player.position.z+40);renderer.render(scene,camera);drawMap()}
+function drawMap(){let c=document.querySelector('#mapCanvas'),ctx=c.getContext('2d');ctx.clearRect(0,0,180,180);ctx.fillStyle='#132c32';ctx.fillRect(0,0,180,180);ctx.strokeStyle='#397b78';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(112,0);ctx.lineTo(75,180);ctx.stroke();discoveries.forEach((d,i)=>{if(found.has(i))return;let x=90+(d.pos.x-player.position.x)*.42,y=90+(d.pos.z-player.position.z)*.42;if(x>0&&x<180&&y>0&&y<180){ctx.fillStyle='#49f4d7';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill()}});ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(90,90,5,0,Math.PI*2);ctx.fill()}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});animate();
+</script>
+</body></html>
